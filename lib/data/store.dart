@@ -55,6 +55,7 @@ class AppStore extends ChangeNotifier {
 
   // ---- производные данные ----
   Schedule schedule = const Schedule();
+  Set<String> _workoutDays = {};
   List<Rec> events = [];
   List<Rec> shopping = [];
   List<Rec> todos = [];
@@ -481,6 +482,7 @@ class AppStore extends ChangeNotifier {
     switch (kind) {
       case 'shift':
       case 'dayoff':
+      case 'workout':
         return 'schedule';
       case 'shopping':
         return 'shopping';
@@ -1050,6 +1052,45 @@ class AppStore extends ChangeNotifier {
     _afterLocalChange();
   }
 
+  bool hasWorkout(String memberId, DateTime day) =>
+      _workoutDays.contains('$memberId|${ymd(day)}');
+
+  /// Тренировка не заменяет смену или выходной.
+  void setWorkout(String memberId, Iterable<DateTime> days, bool enabled) {
+    final dates = days.map(ymd).toSet();
+    var changed = false;
+    if (enabled) {
+      for (final date in dates) {
+        if (_workoutDays.contains('$memberId|$date')) continue;
+        final rec = Rec(
+          id: newId(),
+          kind: 'workout',
+          data: {'memberId': memberId, 'date': date},
+          updatedBy: session?.memberId,
+          updatedAt: DateTime.now(),
+        );
+        _recs[rec.id] = rec;
+        _outbox.add(_Op.upsert(rec));
+        changed = true;
+      }
+    } else {
+      final matches = _recs.values
+          .where(
+            (r) =>
+                r.kind == 'workout' &&
+                r.s('memberId') == memberId &&
+                dates.contains(r.s('date')),
+          )
+          .toList();
+      for (final rec in matches) {
+        _recs.remove(rec.id);
+        _outbox.add(_Op.delete(rec.id));
+        changed = true;
+      }
+    }
+    if (changed) _afterLocalChange();
+  }
+
   // ------------------------------------------------------ выплаты
   bool shiftPayFor(String memberId) => schedule.shiftPay[memberId] ?? false;
 
@@ -1207,6 +1248,7 @@ class AppStore extends ChangeNotifier {
   void _rebuild() {
     final shifts = <String, Map<String, ShiftInfo>>{};
     final offs = <String>{};
+    final workouts = <String>{};
     final rules = <PayRule>[];
     final pdates = <PayDate>[];
     final shiftPay = <String, bool>{};
@@ -1245,6 +1287,10 @@ class AppStore extends ChangeNotifier {
             offs.add('$m|$d');
             dm.add('$m|${d.substring(0, 7)}');
           }
+        case 'workout':
+          final m = r.s('memberId');
+          final d = r.s('date');
+          if (m != null && d != null) workouts.add('$m|$d');
         case 'payrule':
           final m = r.s('memberId');
           final day = r.i('day');
@@ -1300,6 +1346,7 @@ class AppStore extends ChangeNotifier {
       }
     }
     // Если смена и «выходной» вдруг оба есть (две правки одновременно) — побеждает смена.
+    _workoutDays = workouts;
     schedule = Schedule(
       shifts: shifts,
       offMarks: offs,

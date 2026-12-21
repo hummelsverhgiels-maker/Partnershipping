@@ -171,6 +171,24 @@ class _ShiftSheetState extends State<_ShiftSheet> {
               ),
             const SizedBox(height: 12),
             Bouncy(
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  final remove = days.every(
+                    (day) => s.hasWorkout(_member, day),
+                  );
+                  s.setWorkout(_member, days, !remove);
+                  _done();
+                },
+                icon: const Icon(Icons.fitness_center, size: 18),
+                label: Text(
+                  days.every((day) => s.hasWorkout(_member, day))
+                      ? 'Убрать тренировку'
+                      : 'Тренировка',
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Bouncy(
               child: FilledButton(
                 onPressed: () {
                   if (_saveTemplate && !_alreadyTemplate) {

@@ -255,6 +255,17 @@ class DayPage extends StatelessWidget {
                 ),
                 if (sub != null)
                   Text(sub, style: TextStyle(color: kInkSoft, fontSize: 13)),
+                if (store.hasWorkout(memberId, date))
+                  Row(
+                    children: [
+                      Icon(Icons.fitness_center, color: kInkSoft, size: 15),
+                      const SizedBox(width: 5),
+                      Text(
+                        'Тренировка',
+                        style: TextStyle(color: kInkSoft, fontSize: 13),
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),

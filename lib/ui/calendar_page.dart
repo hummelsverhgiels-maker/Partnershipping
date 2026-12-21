@@ -395,7 +395,7 @@ class _CalendarPageState extends State<CalendarPage> {
                             },
                             icon: const Icon(Icons.edit_calendar_outlined),
                             label: Text(
-                              'Смена или выходной · ${_selected.length} дн.',
+                              'Смена, выходной или тренировка · ${_selected.length} дн.',
                             ),
                           ),
                         ),
@@ -656,6 +656,7 @@ class _CalendarPageState extends State<CalendarPage> {
   Widget _chip(String memberId, int color, DateTime d) {
     final shift = s.schedule.shiftOf(memberId, d);
     final off = s.schedule.explicitOff(memberId, d);
+    final workout = s.hasWorkout(memberId, d);
     String? text;
     Color bg;
     BoxBorder? border;
@@ -677,20 +678,33 @@ class _CalendarPageState extends State<CalendarPage> {
         border: border,
         borderRadius: BorderRadius.circular(9),
       ),
-      child: text == null
+      child: text == null && !workout
           ? null
           : FittedBox(
               fit: BoxFit.scaleDown,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: Text(
-                  text,
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    // на цветной плашке текст тёмный, на пустой рамке «вых» зависит от темы
-                    color: shift != null ? kOnPastel : kInkSoft,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (workout)
+                      Icon(
+                        Icons.fitness_center,
+                        semanticLabel: 'Тренировка',
+                        size: 11,
+                        color: shift != null ? kOnPastel : kInkSoft,
+                      ),
+                    if (workout && text != null) const SizedBox(width: 2),
+                    if (text != null)
+                      Text(
+                        text,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: shift != null ? kOnPastel : kInkSoft,
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),
